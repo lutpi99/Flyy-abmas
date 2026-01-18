@@ -1,0 +1,77 @@
+local player = game.Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local flying = false
+local speed = 70
+
+local char, hrp, att
+local align, vel
+local conn
+
+local function startFly()
+	if flying then return end
+	flying = true
+
+	char = player.Character or player.CharacterAdded:Wait()
+	hrp = char:WaitForChild("HumanoidRootPart")
+
+	att = Instance.new("Attachment", hrp)
+
+	align = Instance.new("AlignOrientation", hrp)
+	align.Attachment0 = att
+	align.MaxTorque = 1e9
+	align.Responsiveness = 200
+
+	vel = Instance.new("LinearVelocity", hrp)
+	vel.Attachment0 = att
+	vel.MaxForce = 1e9
+	vel.RelativeTo = Enum.ActuatorRelativeTo.World
+
+	conn = RunService.Heartbeat:Connect(function()
+		if not flying then return end
+
+		local cam = workspace.CurrentCamera
+		local move = Vector3.zero
+
+		if UIS:IsKeyDown(Enum.KeyCode.W) then move += cam.CFrame.LookVector end
+		if UIS:IsKeyDown(Enum.KeyCode.S) then move -= cam.CFrame.LookVector end
+		if UIS:IsKeyDown(Enum.KeyCode.A) then move -= cam.CFrame.RightVector end
+		if UIS:IsKeyDown(Enum.KeyCode.D) then move += cam.CFrame.RightVector end
+		if UIS:IsKeyDown(Enum.KeyCode.Space) then move += cam.CFrame.UpVector end
+		if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then move -= cam.CFrame.UpVector end
+
+		if move.Magnitude > 0 then
+			move = move.Unit * speed
+		end
+
+		vel.VectorVelocity = move
+		align.CFrame = cam.CFrame
+	end)
+end
+
+local function stopFly()
+	flying = false
+	if conn then conn:Disconnect() conn = nil end
+	if align then align:Destroy() align = nil end
+	if vel then vel:Destroy() vel = nil end
+	if att then att:Destroy() att = nil end
+end
+
+UIS.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == Enum.KeyCode.F then
+		if flying then
+			stopFly()
+		else
+			startFly()
+		end
+	end
+end)
+
+player.CharacterAdded:Connect(function()
+	if flying then
+		task.wait(0.5)
+		startFly()
+	end
+end)
